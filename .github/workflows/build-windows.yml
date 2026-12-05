@@ -22,13 +22,22 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path artifact_out | Out-Null
-          $vst3Path = Get-ChildItem -Path build -Recurse -Filter "HarmonicSeriesSynth.vst3" -Directory | Select-Object -First 1
-          if (-not $vst3Path) { throw "HarmonicSeriesSynth.vst3 not found" }
-          Copy-Item -Path $vst3Path.FullName -Destination "artifact_out\HarmonicSeriesSynth.vst3" -Recurse
 
-          $exePath = Get-ChildItem -Path build -Recurse -Filter "HarmonicSeriesSynth.exe" -File | Select-Object -First 1
-          if ($exePath) {
-            Copy-Item -Path $exePath.FullName -Destination "artifact_out\HarmonicSeriesSynth.exe"
+          $vst3Dirs = Get-ChildItem -Path build -Recurse -Filter "*.vst3" -Directory
+          if (-not $vst3Dirs -or $vst3Dirs.Count -eq 0) {
+            Get-ChildItem -Path build -Recurse -Depth 5 | Select-Object FullName
+            throw "No .vst3 bundle found under build"
+          }
+
+          foreach ($dir in $vst3Dirs) {
+            Write-Host "Found VST3: $($dir.FullName)"
+            Copy-Item -Path $dir.FullName -Destination "artifact_out\$($dir.Name)" -Recurse -Force
+          }
+
+          $exeFiles = Get-ChildItem -Path build -Recurse -Filter "*.exe" -File | Where-Object { $_.FullName -notmatch "CMake|vcpkg|test|check" }
+          foreach ($exe in $exeFiles) {
+            Write-Host "Found EXE: $($exe.FullName)"
+            Copy-Item -Path $exe.FullName -Destination "artifact_out\$($exe.Name)" -Force
           }
 
       - name: Upload Windows build artifact
